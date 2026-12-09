@@ -521,6 +521,59 @@ function rehabCard(k){
   return h;
 }
 
+/* Mode vacances : 17 décembre 2026 au 5 janvier 2027, poids du corps uniquement.
+   Les séances de salle de cette période ne comptent pas comme manquées.
+   Séances A/B, 2 à 3 fois par semaine, en alternance, à partir du jeudi 17 décembre. */
+const HOLIDAY_START = "2026-12-17", HOLIDAY_END = "2027-01-05";
+const HOLIDAY = [
+ {id:"A",name:"Séance A · Haut du corps",sub:"Poids du corps · ~25 min",ex:[
+  {id:"pompes",n:"Pompes",dose:"3 à 4 séries",det:"Arrête à 2 répétitions de l’échec"},
+  {id:"dips",n:"Dips sur une chaise",dose:"3 séries de 8 à 12",det:"Sur une chaise stable"},
+  {id:"pike",n:"Pike push-ups",dose:"3 séries de 8 à 12",det:"Pour les épaules"},
+  {id:"planche",n:"Planche",dose:"3 fois 45 secondes",det:"Gainage"},
+  {id:"tractions",n:"Tractions ou rowing sac à dos",dose:"3 séries",det:"Tractions si une barre est disponible, sinon rowing avec un sac à dos lourd"}]},
+ {id:"B",name:"Séance B · Jambes et gainage",sub:"Poids du corps · ~25 min · prudente pour la cheville",ex:[
+  {id:"squats",n:"Squats poids du corps",dose:"3 séries de 12 à 15",det:"Amplitude confortable, pas de douleur à gauche"},
+  {id:"fentes",n:"Fentes statiques avec appui",dose:"3 séries de 8 par jambe",det:"Pas de saut"},
+  {id:"pont",n:"Pont fessier au sol",dose:"3 séries de 15",det:"2 secondes en haut"},
+  {id:"gainage",n:"Gainage latéral",dose:"3 fois 30 secondes par côté",det:"Gainage"}]}
+];
+function isHoliday(k){ return k >= HOLIDAY_START && k <= HOLIDAY_END; }
+function holidaySessionDays(){
+  const out = []; let d = pd(HOLIDAY_START);
+  while (ks(d) <= HOLIDAY_END){ const k = ks(d); if (k === HOLIDAY_START || [0,2,5].includes(wdOf(d))) out.push(k); d = addDays(d,1); }
+  return out;
+}
+function holidaySessionFor(k){
+  if (!isHoliday(k)) return null;
+  const i = holidaySessionDays().indexOf(k);
+  return i < 0 ? null : HOLIDAY[i % 2];
+}
+function holidayDone(k){
+  const s = holidaySessionFor(k); if (!s) return false;
+  const done = (S.holiday && S.holiday[k]) || {};
+  return s.ex.every(e => done[e.id]);
+}
+function holidayCard(k){
+  const s = holidaySessionFor(k);
+  if (!s) return '<section class="card"><div class="eyebrow">Mode vacances · Repos</div><h2>Pas de séance aujourd’hui</h2><p class="muted">Vacances, poids du corps uniquement. Les séances de salle sont en pause jusqu’au 5 janvier et ne comptent pas comme manquées. Marche tous les jours si possible, et fais ta rééducation cheville ci-dessous.</p></section>';
+  const done = (S.holiday && S.holiday[k]) || {};
+  const n = s.ex.filter(e => done[e.id]).length;
+  let h = '<section class="card"><div class="between"><div><div class="eyebrow">Mode vacances · Poids du corps</div><h2>'+s.name+'</h2><p class="muted">'+s.sub+'</p></div><span class="chip'+(n===s.ex.length?' ok':'')+'">'+n+' / '+s.ex.length+'</span></div>';
+  h += '<div class="note warn">Protéines autour de 120 g par jour. Pas de course, pas de saut, pas de douleur vive à la cheville gauche. Si un exercice fait mal à la cheville, arrête-le.</div>';
+  h += '<ol class="exlist">' + s.ex.map((e,i)=>'<li><button class="toggle'+(done[e.id]?' on':'')+'" data-act="holiday" data-d="'+k+'" data-id="'+e.id+'"><span class="box">'+IC.check+'</span><span style="flex:1;text-align:left"><b>'+(i+1)+'. '+e.n+'</b><small style="display:block;color:var(--ink-2);font-weight:400">'+e.dose+' · '+e.det+'</small></span></button></li>').join("") + '</ol>';
+  h += '<p class="faint" style="font-size:13px">Coche chaque exercice quand il est fait. Cette séance ne compte pas comme une séance de musculation et n’entre pas dans le volume de musculation.</p></section>';
+  return h;
+}
+function holidayBanner(k){
+  if (!isHoliday(k)) return '';
+  return '<div class="note ok">Mode vacances, du 17 décembre au 5 janvier : poids du corps uniquement, séances A/B 2 à 3 fois par semaine. Les séances de salle de cette période ne comptent pas comme manquées.</div>';
+}
+function returnNote(k){
+  if (k < "2027-01-05" || k > "2027-01-11") return '';
+  return '<div class="note ok">Retour de vacances : baisse tes charges de 10 à 20 % cette première semaine, puis remonte. Reprends les séances de salle normalement.</div>';
+}
+
 /* ============ OUTILS ============ */
 const $ = s => document.querySelector(s);
 const JOURS = ["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"];
@@ -564,9 +617,9 @@ const LS = "ete27-v1", LS_DRAFT = "ete27-draft";
 const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch(e) { return null; } };
 const lsSet = (k,v) => { try { v===null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 
-let S = {workouts:{}, weights:{}, settings:{start:START_DEFAULT, startWeight:59.5}, pains:[], checkins:{}, runs:[], tests:{}, protein:{date:"", items:[]}, stamps:{}, deleted:{}, rehab:{}};
+let S = {workouts:{}, weights:{}, settings:{start:START_DEFAULT, startWeight:59.5}, pains:[], checkins:{}, runs:[], tests:{}, protein:{date:"", items:[]}, stamps:{}, deleted:{}, rehab:{}, holiday:{}};
 (() => { const c = lsGet(LS); if (c) { S.workouts = c.workouts||{}; S.weights = c.weights||{}; S.settings = Object.assign(S.settings, c.settings||{});
-  if (c.pains) S.pains = c.pains; S.checkins = c.checkins||{}; S.rehab = c.rehab||{}; S.runs = c.runs||[]; S.tests = c.tests||{}; if (c.protein) S.protein = c.protein;
+  if (c.pains) S.pains = c.pains; S.checkins = c.checkins||{}; S.rehab = c.rehab||{}; S.holiday = c.holiday||{}; S.runs = c.runs||[]; S.tests = c.tests||{}; if (c.protein) S.protein = c.protein;
   S.stamps = c.stamps||{}; S.deleted = c.deleted||{}; } })();
 let DRAFT = lsGet(LS_DRAFT);
 let SYNC = "off", SYNC_ERR = "", SYNC_AT = 0;
@@ -590,6 +643,7 @@ function mergeStates(L, R){
   out.weights = mapMerge("weights", L.weights, R.weights);
   out.checkins = mapMerge("checkins", L.checkins, R.checkins);
   out.rehab = mapMerge("rehab", L.rehab, R.rehab);
+  out.holiday = mapMerge("holiday", L.holiday, R.holiday);
   out.tests = {}; new Set(Object.keys(L.tests||{}).concat(Object.keys(R.tests||{}))).forEach(t => { out.tests[t] = mapMerge("tests", (L.tests||{})[t], (R.tests||{})[t]); });
   const listMerge = (k, a, b) => { const m = {}, first = rNewer(k) ? (a||[]) : (b||[]), second = rNewer(k) ? (b||[]) : (a||[]);
     first.concat(second).forEach(x => { if (x && x.id) m[x.id] = x; }); return Object.values(m).sort((x,y) => (x.date||x.from||"") < (y.date||y.from||"") ? -1 : 1); };
@@ -747,6 +801,11 @@ function wPRs(date){
 function status(k){
   const d = pd(k), inf = info(d), t = todayKey();
   if (inf.before || inf.after || k < (S.settings.firstDay || "")) return "none";
+  if (isHoliday(k)){
+    const hs = holidaySessionFor(k);
+    if (!hs) return "rest";
+    return holidayDone(k) ? "done" : (k < t ? "skip" : (k === t ? "today" : "planned"));
+  }
   const w = S.workouts[k];
   if (SESS[inf.key].rest) return w && w.cardio ? "done" : (k < t ? "skip" : "rest");
   return w && w.gym ? "done" : (k < t ? "missed" : (k === t ? "today" : "planned"));
@@ -899,7 +958,7 @@ function viewToday(){
   h += '</div></header>';
   if (!tinf.before) {
     const start = pd(S.settings.start), elapsed = Math.min(diffDays(start, new Date()), WEEKS*7-1);
-    let due = 0; for (let i=0;i<=elapsed;i++){ const di = addDays(start,i); if (!SESS[info(di).key].rest && ks(di) < t && ks(di) >= (S.settings.firstDay || "")) due++; }
+    let due = 0; for (let i=0;i<=elapsed;i++){ const di = addDays(start,i); if (!isHoliday(ks(di)) && !SESS[info(di).key].rest && ks(di) < t && ks(di) >= (S.settings.firstDay || "")) due++; }
     const doneN = gymDates().filter(x => x>=S.settings.start && x<=t).length, left = Math.max(0, WEEKS*7-1-elapsed);
     h += '<div class="planbar" role="img" aria-label="Programme accompli à '+Math.round((elapsed+1)/(WEEKS*7)*100)+' %"><i style="width:'+((elapsed+1)/(WEEKS*7)*100).toFixed(1)+'%"></i></div>' +
       '<div class="meta"><div><b>'+doneN+'</b><span>séances faites</span></div><div><b>'+(due?Math.min(100,Math.round(doneN/due*100))+' %':'–')+'</b><span>régularité</span></div><div><b>'+left+'</b><span>jours restants</span></div></div>';
@@ -924,8 +983,12 @@ function viewToday(){
   const co = coachFor(UI.sel), sess = co.sess, ph = inf.phase, w = S.workouts[UI.sel];
   if (UI.sel === t) h += checkinCard(co.ready);
   h += painPanel(co.banners);
+  h += holidayBanner(UI.sel) + returnNote(UI.sel);
   if (TEST_WEEKS.includes(inf.week) && inf.wd === 0) h += '<div class="note">Semaine de tests : mesure tes repères cette semaine (onglet Progrès › Tests).</div>';
-  if (!sess.rest){
+  const hol = isHoliday(UI.sel);
+  if (hol){
+    h += holidayCard(UI.sel);
+  } else if (!sess.rest){
     const list = co.ex;
     const sets = list.reduce((a,x)=>a+x.r.sets,0), mins = Math.round(list.reduce((a,x)=>a+x.r.sets*(45+x.r.rest),0)/60/5)*5 + 10;
     h += '<section class="card"><div class="sess-h"><div><div class="eyebrow">Séance du '+JOURS[inf.wd]+'</div><h2>'+sess.name+'</h2><p class="muted">'+sess.sub+'</p></div>'+(w&&w.gym?'<span class="chip ok">'+IC.check+' Faite'+(w.rpe?' · RPE '+w.rpe:'')+'</span>':'')+'</div>';
@@ -951,14 +1014,14 @@ function viewToday(){
   // cardio
   const c = cardioFor(inf.ckey, ph, inf.deload, co.flags), cdone = !!(w && w.cardio);
   if (inf.week === FOUR_DAY_WEEKS + 1 && inf.wd === 0) h += '<div class="note ok">Cette semaine, tu passes à 5 séances : Push, Pull, Jambes, Épaules & bras, Torse & abdos.</div>';
-  if (c.dur > 0) {
+  if (hol) { h += '<section class="card"><div class="eyebrow">Cardio · vacances</div><h3>Marche</h3><p class="muted" style="font-size:14px">Marche tous les jours si possible, sans course. Pas de course et pas de saut tant que ta cheville n’est pas guérie.</p></section>'; } else if (c.dur > 0) {
     h += '<section class="card"><div class="cardio"><div class="cicon">'+IC[c.t]+'</div><div class="cbody"><div class="eyebrow">'+(c.t==="run"?"Course":"Vélo")+'</div><h3>'+c.name+'<span>'+c.dur+' min</span></h3>' +
       '<dl class="kv"><dt>Intensité</dt><dd>'+c.z+'</dd><dt>Quand</dt><dd>'+c.when+'</dd></dl><p class="muted" style="font-size:14px">'+c.det+'</p></div></div>' +
       '<button class="toggle'+(cdone?' on':'')+'" data-act="cardio" data-d="'+UI.sel+'"><span class="box">'+IC.check+'</span><span>'+(cdone?'Cardio fait':'Marquer le cardio comme fait')+'</span></button></section>';
   } else {
     h += '<section class="card"><div class="eyebrow">Cardio</div><h3>Repos complet</h3><p class="muted" style="font-size:14px">'+c.det+'</p></section>';
   }
-  h += runsCard();
+  if (!hol) h += runsCard();
   h += rehabCard(UI.sel);
   if (sess.rest || co.ready === 2) h += '<section class="card"><h3>Mobilité, 15 min</h3><ul class="mob">'+MOBILITY.map(x=>'<li>'+x+'</li>').join("")+'</ul></section>';
   // nutrition
@@ -1011,6 +1074,7 @@ function viewPlan(){
   let h = '<header class="top"><div class="eyebrow">'+fmtShort(start)+' '+start.getFullYear()+' → '+fmtShort(end)+' '+end.getFullYear()+'</div><h1>Ton programme</h1></header>';
   h += '<div class="hero-goal"><span class="eyebrow">Objectif été</span><h2>Sec, épaules larges, abdos visibles</h2><p>Inspiré du physique « Fight Club » : peu de volume superflu, beaucoup de définition. Ramené à ta taille, ça donne :</p><div class="stats"><div><b>'+fmtKg(S.settings.startWeight+5)+' kg</b><span>fin de prise (mars)</span></div><div><b>62-63 kg</b><span>en juin</span></div><div><b>~9 %</b><span>masse grasse</span></div></div></div>';
   h += '<section class="card"><h3>Journée type pendant la prise</h3><p class="faint" style="font-size:13px">Séance en fin d’après-midi. Environ 155 g de protéines sur la journée.</p><div class="list">'+DAY_PLAN.map(([hr,meal,p]) => '<div class="li"><span><b class="num" style="font-size:16px">'+hr+'</b><small style="font-size:14px;color:var(--ink-2)">'+meal+'</small></span><span class="r" style="font-size:16px">'+p+' g</span></div>').join("")+'</div><p class="faint" style="font-size:13px">Pendant la sèche : garde les protéines, réduis surtout les pâtes et le riz du soir et ajoute des légumes.</p></section>';
+  h += '<section class="card"><h3>Mode vacances · 17 décembre au 5 janvier</h3><p style="font-size:14px">Poids du corps uniquement, séances A et B en alternance, 2 à 3 fois par semaine. Les séances de salle de cette période ne comptent pas comme manquées. Protéines autour de 120 g par jour, marche tous les jours si possible, pas de course, pas de saut. Au retour, baisse tes charges de 10 à 20 % la première semaine, puis remonte.</p><ul class="mob"><li><b>Séance A · Haut du corps :</b> pompes, dips sur une chaise, pike push-ups, planche, tractions ou rowing sac à dos.</li><li><b>Séance B · Jambes et gainage :</b> squats poids du corps, fentes statiques avec appui, pont fessier au sol, gainage latéral.</li></ul></section>';
   h += '<div class="phase-h eyebrow">Les 4 phases</div>';
   PHASES.forEach(p => {
     const a = addDays(start,(p.from-1)*7), b = addDays(start,p.to*7-1), on = !cur.before && !cur.after && cur.phase.id===p.id;
@@ -1027,7 +1091,7 @@ function viewPlan(){
     for (let w=p.from; w<=p.to; w++){
       const mon = addDays(start,(w-1)*7); let done = 0;
       const gi = gymIdx(w);
-      gi.forEach(i => { const ww = S.workouts[ks(addDays(mon,i))]; if (ww && ww.gym) done++; });
+      gi.forEach(i => { const dk = ks(addDays(mon,i)), ww = S.workouts[dk]; if (ww && ww.gym) done++; else if (isHoliday(dk) && holidaySessionFor(dk) && holidayDone(dk)) done++; });
       const isCur = !cur.before && cur.week===w;
       h += '<button class="wk'+(isCur?' cur':'')+'" data-act="gotow" data-d="'+ks(mon)+'"><span class="wn">S'+w+'</span><span><span style="font-weight:600">'+fmtShort(mon)+' → '+fmtShort(addDays(mon,6))+'</span>'+(p.deload.includes(w)?' <span class="chip warn" style="padding:1px 8px;font-size:11.5px">Décharge</span>':'')+(isCur?' <span class="chip acc" style="padding:1px 8px;font-size:11.5px">Cette semaine</span>':'')+'</span><span class="pips" aria-label="'+done+' séances sur '+gi.length+'">'+gi.map((x,i)=>'<i class="'+(i<done?'on':'')+'"></i>').join("")+'</span></button>';
     }
@@ -1041,12 +1105,14 @@ function viewProgress(){
   const t = new Date(), tk = todayKey(), inf = info(t), start = pd(S.settings.start);
   let planned = 0, done = 0;
   if (!inf.before){ const last = Math.min(diffDays(start,t), WEEKS*7-1);
-    for (let i=0;i<=last;i++){ const d = addDays(start,i); if (!SESS[info(d).key].rest && ks(d) >= (S.settings.firstDay || "")) planned++; } }
+    for (let i=0;i<=last;i++){ const d = addDays(start,i); if (!isHoliday(ks(d)) && !SESS[info(d).key].rest && ks(d) >= (S.settings.firstDay || "")) planned++; } }
   done = gymDates().filter(d => d>=S.settings.start && d<=tk).length;
-  const mon = mondayOf(t), wgi = gymIdx(inf.before ? 1 : inf.week); let wk = 0; wgi.forEach(i => { const w = S.workouts[ks(addDays(mon,i))]; if (w && w.gym) wk++; });
+  const mon = mondayOf(t), wgi = gymIdx(inf.before ? 1 : inf.week); let wk = 0, wgiLen = wgi.length;
+  if (isHoliday(tk)) { const hdays = holidaySessionDays().filter(k => k >= ks(mon) && k <= ks(addDays(mon,6))); wgiLen = hdays.length; wk = hdays.filter(k => holidayDone(k)).length; }
+  else wgi.forEach(i => { const w = S.workouts[ks(addDays(mon,i))]; if (w && w.gym) wk++; });
   const lw = latestWeight(), tgt = targetAt(t);
   let h = '<header class="top"><div class="eyebrow">Suivi</div><h1>Progrès</h1></header>';
-  h += '<div class="tiles"><div class="tile"><b>'+wk+'<span style="font-size:18px;color:var(--ink-3)">/'+wgi.length+'</span></b><span>séances cette semaine</span></div><div class="tile"><b>'+done+'<span style="font-size:18px;color:var(--ink-3)">/'+planned+'</span></b><span>séances depuis le début</span></div><div class="tile"><b>'+fmtKg(lw)+'</b><span>kg · cible '+fmtKg(tgt)+'</span></div></div>';
+  h += '<div class="tiles"><div class="tile"><b>'+wk+'<span style="font-size:18px;color:var(--ink-3)">/'+wgiLen+'</span></b><span>'+(isHoliday(tk)?'séances vacances cette semaine':'séances cette semaine')+'</span></div><div class="tile"><b>'+done+'<span style="font-size:18px;color:var(--ink-3)">/'+planned+'</span></b><span>séances depuis le début</span></div><div class="tile"><b>'+fmtKg(lw)+'</b><span>kg · cible '+fmtKg(tgt)+'</span></div></div>';
   // poids
   h += '<section class="card"><div class="between"><h3>Poids de corps</h3><span class="faint" style="font-size:13px">le matin, à jeun</span></div><div class="wform"><input class="field" id="wIn" type="text" inputmode="decimal" placeholder="Ex. '+fmtKg(lw)+'" aria-label="Poids du jour en kg"><button class="btn pri" data-act="saveW">Enregistrer</button></div>' + weightChart() + '<div class="legend"><span><i></i>Ton poids</span><span><i class="t"></i>Trajectoire visée</span></div>' + trendNote() + '</section>';
   // photos (remplies ensuite par renderPhotos)
@@ -1146,7 +1212,8 @@ function viewLibrary(){
   return '<header class="top"><div class="eyebrow">'+Object.keys(EX).length+' mouvements</div><h1>Exercices</h1></header>' +
     '<div class="search">'+IC.search+'<input class="field" id="libQ" type="search" placeholder="Rechercher un exercice" value="'+esc(UI.libQ)+'" aria-label="Rechercher un exercice"></div>' +
     '<div class="filters">'+GROUPS.map(g => '<button class="chip'+(UI.libF===g[0]?' on':'')+'" data-act="libf" data-f="'+g[0]+'">'+g[1]+'</button>').join("")+'</div><div class="lib" id="libList"></div>' +
-    '<section class="card"><h3>Rééducation cheville (kiné)</h3><p class="muted" style="font-size:14px">Cheville gauche · à faire chaque jour. La liste complète avec les consignes est sur l’onglet Séance du jour.</p><ul class="mob">'+REHAB.map(r=>'<li>'+r.n+' · '+r.dose+'</li>').join("")+'</ul></section>';
+    '<section class="card"><h3>Rééducation cheville (kiné)</h3><p class="muted" style="font-size:14px">Cheville gauche · à faire chaque jour. La liste complète avec les consignes est sur l’onglet Séance du jour.</p><ul class="mob">'+REHAB.map(r=>'<li>'+r.n+' · '+r.dose+'</li>').join("")+'</ul></section>' +
+    '<section class="card"><h3>Mode vacances · poids du corps</h3><p class="muted" style="font-size:14px">17 décembre au 5 janvier · séances A/B, 2 à 3 fois par semaine. La liste complète est sur l’onglet Séance du jour.</p><ul class="mob">'+HOLIDAY.map(s=>'<li><b>'+s.name+' :</b> '+s.ex.map(e=>e.n).join(', ')+'.</li>').join("")+'</ul></section>';
 }
 function renderLibList(){
   const el = $("#libList"); if (!el) return;
@@ -1373,6 +1440,11 @@ document.addEventListener("click", ev => {
       if (Object.keys(day).length) cur[d] = day; else delete cur[d];
       const ks0 = Object.keys(cur).sort(); while (ks0.length > 90) delete cur[ks0.shift()];
       S.rehab = cur; dbWrite("rehab", S.rehab); renderMain(); break; }
+    case "holiday": { const cur = Object.assign({}, S.holiday||{}), day = Object.assign({}, cur[d]||{});
+      if (day[b.dataset.id]) delete day[b.dataset.id]; else day[b.dataset.id] = true;
+      if (Object.keys(day).length) cur[d] = day; else delete cur[d];
+      const ks0 = Object.keys(cur).sort(); while (ks0.length > 90) delete cur[ks0.shift()];
+      S.holiday = cur; dbWrite("holiday", S.holiday); renderMain(); break; }
     case "chk": { const i = +b.dataset.i, j = +b.dataset.j, s = DRAFT.ex[i].sets[j];
       if (!s.done){ const row = b.closest(".set"), inK = row.querySelector('[data-f="kg"]'), inR = row.querySelector('[data-f="reps"]');
         if (!s.kg) s.kg = inK.placeholder || "0"; if (!s.reps) s.reps = inR.placeholder || "0";
