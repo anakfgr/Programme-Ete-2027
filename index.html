@@ -492,6 +492,35 @@ const CARDIO = {
 };
 const MOBILITY = ["Mobilité des hanches et étirement des ischios, 5 min","Rotations thoraciques, 2 × 10 de chaque côté","Gainage planche, 3 × 45 s","Rouleau de massage sur quadriceps et mollets, 5 min"];
 
+/* Rééducation cheville gauche (kiné) : exercices quotidiens, hors musculation.
+   Doses reprises des vidéos du kiné ; rien n’est inventé. L’exercice 5 n’a pas
+   de nombre de répétitions précisé dans la vidéo. */
+const REHAB = [
+ {id:"tandem",n:"Équilibre en tandem",dose:"5 à 10 fois",det:"Cheville gauche : pied arrière, en appui sur une chaise si besoin",
+  steps:["Pied droit devant le pied gauche, talon contre orteils, en ligne droite.","Tiens-toi droit, en appui sur une chaise.","Ferme les yeux si tu peux, puis rouvre-les."]},
+ {id:"single",n:"Équilibre sur une jambe, cheville gauche",dose:"10 secondes, 5 à 10 fois",det:"Tout le poids sur la cheville gauche",
+  steps:["En appui sur une chaise, pied droit devant le pied gauche.","Lève le genou droit à environ 90°, équilibre-toi seulement sur la jambe gauche.","Tiens 10 secondes, repose le pied. Ferme les yeux si tu es plus à l’aise."]},
+ {id:"mobilisation",n:"Automobilisation de la cheville gauche",dose:"10 fois",det:"Pour améliorer la mobilité de la cheville",
+  steps:["Pied gauche sur un tabouret bas.","Pouce dans le creux à l’avant de la cheville, tiens la cheville.","Pousse le pouce dans le creux et penche-toi en avant."]},
+ {id:"fente",n:"Fente profonde, étirement côté gauche",dose:"30 secondes, 3 à 5 fois",det:"Côté gauche près d’un mur",
+  steps:["Avance le pied droit en fente profonde, côté gauche près du mur.","Jambe arrière gauche tendue, talon gauche levé, bras gauche levé au-dessus de la tête.","Pousse la taille vers le mur et le bras dans l’autre sens, tiens 30 secondes."]},
+ {id:"inversion",n:"Inversion de la cheville gauche, assis",dose:"Nombre non précisé par le kiné",det:"À faire du côté gauche (le kiné montre le côté droit sur la vidéo)",
+  steps:["Assis, jambe tendue.","Tourne le pied gauche vers l’intérieur.","Essaie de tendre la jambe."]},
+ {id:"mollet",n:"Étirement du mollet au mur, pied gauche",dose:"30 secondes, 3 à 5 fois",det:"Pied gauche contre le mur",
+  steps:["Face au mur, mains au mur, pied gauche à plat contre le mur, orteils en haut, talon au sol.","Autre jambe derrière, sur la pointe.","Penche-toi vers le mur jusqu’à sentir l’étirement du mollet, tiens 30 secondes."]},
+ {id:"presse",n:"Presse isométrique, pieds croisés",dose:"10 secondes, environ 10 à 20 fois",det:"Pour renforcer l’extérieur de la cheville",
+  steps:["Assis, croise les chevilles.","Presse les pieds l’un contre l’autre, tiens 10 secondes, puis relâche.","Change le croisement et recommence."]}
+];
+function rehabCard(k){
+  const done = (S.rehab && S.rehab[k]) || {};
+  const n = REHAB.filter(r=>done[r.id]).length;
+  let h = '<section class="card"><div class="between"><div><div class="eyebrow">Rééducation · tous les jours</div><h2>Rééducation cheville</h2><p class="muted">Cheville gauche · exercices du kiné · à faire chaque jour, autant que possible.</p></div><span class="chip'+(n===REHAB.length?' ok':'')+'">'+n+' / '+REHAB.length+'</span></div>';
+  h += '<div class="note warn">Sans douleur : arrête si douleur vive sur le côté externe de la cheville. Utilise un support pour les équilibres. Ne cours pas et ne saute pas. Si la douleur ou le gonflement s’aggrave, suis ton kiné ou ton médecin.</div>';
+  h += '<ol class="exlist">' + REHAB.map((r,i)=>'<li><button class="toggle'+(done[r.id]?' on':'')+'" data-act="rehab" data-d="'+k+'" data-id="'+r.id+'"><span class="box">'+IC.check+'</span><span style="flex:1;text-align:left"><b>'+(i+1)+'. '+r.n+'</b><small style="display:block;color:var(--ink-2);font-weight:400">'+r.dose+' · '+r.det+'</small><small style="display:block;color:var(--ink-2);font-weight:400">'+r.steps.join(' ')+'</small></span></button></li>').join("") + '</ol>';
+  h += '<p class="faint" style="font-size:13px">Coche chaque exercice quand il est fait. La rééducation ne compte pas comme une séance de musculation.</p></section>';
+  return h;
+}
+
 /* ============ OUTILS ============ */
 const $ = s => document.querySelector(s);
 const JOURS = ["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"];
@@ -535,9 +564,9 @@ const LS = "ete27-v1", LS_DRAFT = "ete27-draft";
 const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch(e) { return null; } };
 const lsSet = (k,v) => { try { v===null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 
-let S = {workouts:{}, weights:{}, settings:{start:START_DEFAULT, startWeight:59.5}, pains:[], checkins:{}, runs:[], tests:{}, protein:{date:"", items:[]}, stamps:{}, deleted:{}};
+let S = {workouts:{}, weights:{}, settings:{start:START_DEFAULT, startWeight:59.5}, pains:[], checkins:{}, runs:[], tests:{}, protein:{date:"", items:[]}, stamps:{}, deleted:{}, rehab:{}};
 (() => { const c = lsGet(LS); if (c) { S.workouts = c.workouts||{}; S.weights = c.weights||{}; S.settings = Object.assign(S.settings, c.settings||{});
-  if (c.pains) S.pains = c.pains; S.checkins = c.checkins||{}; S.runs = c.runs||[]; S.tests = c.tests||{}; if (c.protein) S.protein = c.protein;
+  if (c.pains) S.pains = c.pains; S.checkins = c.checkins||{}; S.rehab = c.rehab||{}; S.runs = c.runs||[]; S.tests = c.tests||{}; if (c.protein) S.protein = c.protein;
   S.stamps = c.stamps||{}; S.deleted = c.deleted||{}; } })();
 let DRAFT = lsGet(LS_DRAFT);
 let SYNC = "off", SYNC_ERR = "", SYNC_AT = 0;
@@ -560,6 +589,7 @@ function mergeStates(L, R){
   const mapMerge = (k, a, b) => rNewer(k) ? Object.assign({}, a||{}, b||{}) : Object.assign({}, b||{}, a||{});
   out.weights = mapMerge("weights", L.weights, R.weights);
   out.checkins = mapMerge("checkins", L.checkins, R.checkins);
+  out.rehab = mapMerge("rehab", L.rehab, R.rehab);
   out.tests = {}; new Set(Object.keys(L.tests||{}).concat(Object.keys(R.tests||{}))).forEach(t => { out.tests[t] = mapMerge("tests", (L.tests||{})[t], (R.tests||{})[t]); });
   const listMerge = (k, a, b) => { const m = {}, first = rNewer(k) ? (a||[]) : (b||[]), second = rNewer(k) ? (b||[]) : (a||[]);
     first.concat(second).forEach(x => { if (x && x.id) m[x.id] = x; }); return Object.values(m).sort((x,y) => (x.date||x.from||"") < (y.date||y.from||"") ? -1 : 1); };
@@ -888,7 +918,7 @@ function viewToday(){
   if (inf.before && UI.sel > t) { /* aperçu possible */ }
   if (inf.before && !(tinf.before && UI.sel <= S.settings.start)) h += '<div class="note">Ce jour est avant le début de ton programme.</div>';
   if (inf.after) h += '<div class="note ok">Programme terminé. Bel été ! Tu peux repartir pour un nouveau cycle en changeant la date de début dans Progrès.</div>';
-  if (inf.before && UI.sel !== S.settings.start && UI.sel < S.settings.start) return h + painPanel(coachFor(UI.sel).banners) + runsCard();
+  if (inf.before && UI.sel !== S.settings.start && UI.sel < S.settings.start) return h + painPanel(coachFor(UI.sel).banners) + runsCard() + rehabCard(UI.sel);
   if (inf.after) return h;
 
   const co = coachFor(UI.sel), sess = co.sess, ph = inf.phase, w = S.workouts[UI.sel];
@@ -929,6 +959,7 @@ function viewToday(){
     h += '<section class="card"><div class="eyebrow">Cardio</div><h3>Repos complet</h3><p class="muted" style="font-size:14px">'+c.det+'</p></section>';
   }
   h += runsCard();
+  h += rehabCard(UI.sel);
   if (sess.rest || co.ready === 2) h += '<section class="card"><h3>Mobilité, 15 min</h3><ul class="mob">'+MOBILITY.map(x=>'<li>'+x+'</li>').join("")+'</ul></section>';
   // nutrition
   const pt = proteinToday().reduce((a,i)=>a+FOODS[i][1],0), pct = Math.min(100, pt/ph.p*100);
@@ -1114,7 +1145,8 @@ const GROUPS = [["all","Tous",null],["pecs","Pecs",["chest"]],["epaules","Épaul
 function viewLibrary(){
   return '<header class="top"><div class="eyebrow">'+Object.keys(EX).length+' mouvements</div><h1>Exercices</h1></header>' +
     '<div class="search">'+IC.search+'<input class="field" id="libQ" type="search" placeholder="Rechercher un exercice" value="'+esc(UI.libQ)+'" aria-label="Rechercher un exercice"></div>' +
-    '<div class="filters">'+GROUPS.map(g => '<button class="chip'+(UI.libF===g[0]?' on':'')+'" data-act="libf" data-f="'+g[0]+'">'+g[1]+'</button>').join("")+'</div><div class="lib" id="libList"></div>';
+    '<div class="filters">'+GROUPS.map(g => '<button class="chip'+(UI.libF===g[0]?' on':'')+'" data-act="libf" data-f="'+g[0]+'">'+g[1]+'</button>').join("")+'</div><div class="lib" id="libList"></div>' +
+    '<section class="card"><h3>Rééducation cheville (kiné)</h3><p class="muted" style="font-size:14px">Cheville gauche · à faire chaque jour. La liste complète avec les consignes est sur l’onglet Séance du jour.</p><ul class="mob">'+REHAB.map(r=>'<li>'+r.n+' · '+r.dose+'</li>').join("")+'</ul></section>';
 }
 function renderLibList(){
   const el = $("#libList"); if (!el) return;
@@ -1336,6 +1368,11 @@ document.addEventListener("click", ev => {
     case "cardio": { const w = Object.assign({date:d, key:info(pd(d)).key, gym:false, ex:[]}, S.workouts[d]||{}); w.cardio = !w.cardio;
       if (!w.gym && !w.cardio){ delete S.workouts[d]; dbWrite("w_"+d, null); } else { S.workouts[d] = w; dbWrite("w_"+d, w); }
       renderMain(); if (w.cardio) toast("Cardio validé"); break; }
+    case "rehab": { const cur = Object.assign({}, S.rehab||{}), day = Object.assign({}, cur[d]||{});
+      if (day[b.dataset.id]) delete day[b.dataset.id]; else day[b.dataset.id] = true;
+      if (Object.keys(day).length) cur[d] = day; else delete cur[d];
+      const ks0 = Object.keys(cur).sort(); while (ks0.length > 90) delete cur[ks0.shift()];
+      S.rehab = cur; dbWrite("rehab", S.rehab); renderMain(); break; }
     case "chk": { const i = +b.dataset.i, j = +b.dataset.j, s = DRAFT.ex[i].sets[j];
       if (!s.done){ const row = b.closest(".set"), inK = row.querySelector('[data-f="kg"]'), inR = row.querySelector('[data-f="reps"]');
         if (!s.kg) s.kg = inK.placeholder || "0"; if (!s.reps) s.reps = inR.placeholder || "0";
